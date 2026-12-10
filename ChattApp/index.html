@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>ChattApp - SignalR Chat</title>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js"></script>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: "Segoe UI", Arial, sans-serif;
+            background: linear-gradient(135deg, #101828, #182b45);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .chat-container {
+            width: 100%;
+            max-width: 850px;
+            height: 90vh;
+            max-height: 750px;
+            background: white;
+            border-radius: 20px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 25px 70px rgba(0, 0, 0, 0.35);
+        }
+
+        .chat-header {
+            background: linear-gradient(135deg, #2563eb, #4f46e5);
+            padding: 22px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: white;
+        }
+
+        .chat-header h2 {
+            font-size: 22px;
+        }
+
+        .chat-header p {
+            font-size: 12px;
+            margin-top: 5px;
+        }
+
+        .status {
+            font-size: 12px;
+            background: rgba(255, 255, 255, 0.15);
+            padding: 9px 12px;
+            border-radius: 20px;
+            color: white;
+        }
+
+        .chat-settings {
+            padding: 18px 22px;
+            background: #f8fafc;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .input-group label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #475569;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px 14px;
+            border: 1px solid #cbd5e1;
+            border-radius: 9px;
+            outline: none;
+            font-size: 14px;
+        }
+
+        input:focus {
+            border-color: #4f46e5;
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+        }
+
+        #messages {
+            flex: 1;
+            padding: 22px;
+            overflow-y: auto;
+            background: #f1f5f9;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .msg {
+            background: white;
+            color: #1e293b;
+            padding: 13px 16px;
+            border-radius: 12px 12px 12px 3px;
+            max-width: 75%;
+            width: fit-content;
+            font-size: 14px;
+            line-height: 1.6;
+            overflow-wrap: anywhere;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+        }
+
+        .msg b {
+            color: #4f46e5;
+        }
+
+        .message-area {
+            padding: 18px 22px;
+            background: white;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            gap: 12px;
+        }
+
+        .message-area input {
+            flex: 1;
+            border-radius: 30px;
+            padding: 14px 20px;
+        }
+
+        button {
+            border: none;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            border-radius: 9px;
+            padding: 11px 17px;
+        }
+
+        .send-btn {
+            background: #4f46e5;
+            color: white;
+            border-radius: 30px;
+            padding: 0 25px;
+        }
+
+        .send-btn:hover {
+            background: #3730a3;
+        }
+
+        .history-area {
+            padding: 0 22px 18px;
+            display: flex;
+            gap: 10px;
+            background: white;
+        }
+
+        .history-btn {
+            background: #eef2ff;
+            color: #4338ca;
+            flex: 1;
+        }
+
+        .history-btn:hover {
+            background: #e0e7ff;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 0;
+            }
+
+            .chat-container {
+                height: 100vh;
+                max-height: none;
+                border-radius: 0;
+            }
+
+            .chat-settings {
+                padding: 14px;
+            }
+
+            #messages {
+                padding: 15px;
+            }
+
+            .msg {
+                max-width: 90%;
+            }
+
+            .message-area {
+                padding: 12px;
+            }
+
+            .history-area {
+                padding: 0 12px 12px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="chat-container">
+        <div class="chat-header">
+            <div>
+                <h2>💬 ChattApp</h2>
+                <p>Real-time messaging application</p>
+            </div>
+
+            <div class="status" id="connectionStatus">● Connecting...</div>
+        </div>
+
+        <div class="chat-settings">
+            <div class="input-group">
+                <label>👤 Sender</label>
+                <input id="sender" type="text" value="Alice" />
+            </div>
+
+            <div class="input-group">
+                <label>👥 Receiver</label>
+                <input id="receiver" type="text" value="Bob" />
+            </div>
+        </div>
+
+        <div id="messages">
+            <div style="text-align: center; color: #94a3b8; margin: auto">
+                👋 Welcome to ChattApp!<br />
+                Start a conversation.
+            </div>
+        </div>
+
+        <div class="message-area">
+            <input id="message" type="text" placeholder="Type your message..." />
+
+            <button class="send-btn" onclick="sendMessage()">➤ Send</button>
+        </div>
+
+        <div class="history-area">
+            <button class="history-btn" onclick="fetchRecent()">🕒 Recent</button>
+
+            <button class="history-btn" onclick="fetchHistory()">
+                📜 Chat History
+            </button>
+        </div>
+    </div>
+
+
+    <script>
+        // SignalR Connection
+        const connection = new signalR.HubConnectionBuilder()
+            .withUrl("http://localhost:5050/chathub")
+            .withAutomaticReconnect()
+            .build();
+
+        const messagesDiv = document.getElementById("messages");
+        const connectionStatus = document.getElementById("connectionStatus");
+
+        // Add single message
+        function addMessage(message) {
+            const div = document.createElement("div");
+            div.className = "msg";
+
+            const sender = document.createElement("b");
+            sender.textContent = message.sender;
+
+            const receiver = document.createElement("b");
+            receiver.textContent = message.receiver;
+
+            div.append(sender, " to ", receiver, ": ", message.message);
+
+            messagesDiv.appendChild(div);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        // Display messages
+        function displayMessages(messages) {
+            messagesDiv.replaceChildren();
+
+            if (!messages || messages.length === 0) {
+                messagesDiv.textContent = "No messages found.";
+                return;
+            }
+
+            messages.forEach(addMessage);
+        }
+
+        // Connection status
+        connection.onreconnecting(() => {
+            connectionStatus.textContent = "● Reconnecting...";
+        });
+
+        connection.onreconnected(() => {
+            connectionStatus.textContent = "● Connected";
+            console.log("SignalR Reconnected");
+        });
+
+        connection.onclose(() => {
+            connectionStatus.textContent = "● Disconnected";
+
+            // Retry if the connection permanently closes
+            setTimeout(startConnection, 5000);
+        });
+
+        // Receive single message
+        connection.on("ReceiveMessage", function (message) {
+            addMessage(message);
+        });
+
+        // Receive recent messages
+        connection.on("ReceiveRecentMessages", function (messages) {
+            displayMessages(messages);
+        });
+
+        // Receive chat history
+        connection.on("ReceiveChatHistory", function (messages) {
+            displayMessages(messages);
+        });
+
+        // Start SignalR connection
+        let reconnectTimer = null;
+
+        async function startConnection() {
+            if (connection.state !== signalR.HubConnectionState.Disconnected) {
+                return;
+            }
+
+            try {
+                connectionStatus.textContent = "● Connecting...";
+
+                await connection.start();
+
+                connectionStatus.textContent = "● Connected";
+                console.log("SignalR Connected Successfully!");
+
+            } catch (error) {
+                console.error("Connection Error:", error);
+
+                connectionStatus.textContent = "● Connection Failed";
+
+                if (!reconnectTimer) {
+                    reconnectTimer = setTimeout(() => {
+                        reconnectTimer = null;
+                        startConnection();
+                    }, 5000);
+                }
+            }
+        }
+
+        // Send Message
+        async function sendMessage() {
+            const sender = document.getElementById("sender").value.trim();
+            const receiver = document.getElementById("receiver").value.trim();
+            const message = document.getElementById("message").value.trim();
+
+            if (!sender || !receiver || !message) {
+                alert("Please enter all fields.");
+                return;
+            }
+
+            if (connection.state !== signalR.HubConnectionState.Connected) {
+                alert("Server is not connected.");
+                return;
+            }
+
+            try {
+                await connection.invoke("SendMessage", {
+                    sender: sender,
+                    receiver: receiver,
+                    message: message
+                });
+
+                document.getElementById("message").value = "";
+
+            } catch (error) {
+                console.error("Send Error:", error);
+            }
+        }
+
+        // Fetch Recent Messages
+        async function fetchRecent() {
+            if (connection.state !== signalR.HubConnectionState.Connected) {
+                alert("Server is not connected.");
+                return;
+            }
+
+            try {
+                await connection.invoke("GetRecentMessages", 5);
+            } catch (error) {
+                console.error("Recent Error:", error);
+            }
+        }
+
+        // Fetch Chat History
+        async function fetchHistory() {
+            const sender = document.getElementById("sender").value.trim();
+            const receiver = document.getElementById("receiver").value.trim();
+
+            if (!sender || !receiver) {
+                alert("Enter sender and receiver.");
+                return;
+            }
+
+            if (connection.state !== signalR.HubConnectionState.Connected) {
+                alert("Server is not connected.");
+                return;
+            }
+
+            try {
+                await connection.invoke(
+                    "GetChatHistory",
+                    sender,
+                    receiver
+                );
+
+            } catch (error) {
+                console.error("History Error:", error);
+            }
+        }
+
+        // Send message using Enter key
+        document.getElementById("message").addEventListener("keydown", function (event) {
+            if (event.key === "Enter") {
+                sendMessage();
+            }
+        });
+
+        // Start connection only once
+        startConnection();
+
+    </script>
+
+</body>
+
+</html>
